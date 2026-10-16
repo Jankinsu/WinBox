@@ -12,6 +12,8 @@ The calculation uses the [NOAA fractional-year solar equations](https://gml.noaa
 
 The installer registers tasks for daily schedule refresh, sunrise, sunset, sign-in, and the Windows `Microsoft-Windows-Power-Troubleshooter` resume event. Sunrise and sunset tasks both run `Sync`, so delayed starts evaluate the current time instead of forcing a stale Light or Dark value. Tasks run under the current user's interactive token with limited privileges. They do not wake a sleeping computer.
 
+The sign-in synchronization waits 30 seconds so the desktop shell can finish starting. A synchronization also broadcasts the theme-change notification when the registry already matches the expected mode; this lets Explorer refresh a stale taskbar after startup or resume.
+
 The runtime target is to switch within five minutes while Windows is awake. A resume event should synchronize promptly when Windows emits it. Windows sleep modes and hardware differ, so resume-event behavior must be verified on the target device.
 
 ## Commands

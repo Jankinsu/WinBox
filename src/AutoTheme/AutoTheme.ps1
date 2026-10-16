@@ -23,20 +23,7 @@ function Get-CurrentTheme {
     return 'Dark'
 }
 
-function Set-Theme {
-    param([Parameter(Mandatory)][ValidateSet('Light', 'Dark')][string] $Target)
-    $current = Get-CurrentTheme
-    if ($current -eq $Target) {
-        "Theme is already set to $Target."
-        return
-    }
-
-    $path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-    $value = if ($Target -eq 'Light') { 1 } else { 0 }
-    foreach ($name in @('AppsUseLightTheme', 'SystemUsesLightTheme')) {
-        New-ItemProperty -LiteralPath $path -Name $name -Value $value -PropertyType DWord -Force | Out-Null
-    }
-
+function Send-ThemeRefreshNotification {
     if (-not ('WinBox.ThemeNative' -as [type])) {
         Add-Type -TypeDefinition @'
 using System;
@@ -51,6 +38,24 @@ namespace WinBox {
     }
     $result = [UIntPtr]::Zero
     [void][WinBox.ThemeNative]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, 'ImmersiveColorSet', 0x0002, 5000, [ref]$result)
+}
+
+function Set-Theme {
+    param([Parameter(Mandatory)][ValidateSet('Light', 'Dark')][string] $Target)
+    $current = Get-CurrentTheme
+    if ($current -eq $Target) {
+        Send-ThemeRefreshNotification
+        "Theme is already set to $Target. Refreshed Windows theme notification."
+        return
+    }
+
+    $path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    $value = if ($Target -eq 'Light') { 1 } else { 0 }
+    foreach ($name in @('AppsUseLightTheme', 'SystemUsesLightTheme')) {
+        New-ItemProperty -LiteralPath $path -Name $name -Value $value -PropertyType DWord -Force | Out-Null
+    }
+    Send-ThemeRefreshNotification
+
     "Current theme: $current"
     "Target theme: $Target"
     'Theme switched successfully.'

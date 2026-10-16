@@ -24,7 +24,7 @@ try {
     $refreshAt = (Get-Date).Date.AddMinutes(5)
     Register-AutoThemeTask -Name 'WinBox-AutoTheme-Refresh' -Action $refreshAction -Trigger (New-ScheduledTaskTrigger -Daily -At $refreshAt) -StartWhenAvailable
     Update-AutoThemeSolarTasks -Config $config
-    Register-AutoThemeTask -Name 'WinBox-AutoTheme-Sync' -Action (New-AutoThemeAction -ScriptArguments @('-Mode', 'Sync')) -Trigger (New-ScheduledTaskTrigger -AtLogOn -User ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name))
+    Register-AutoThemeLogonSyncTask
     Register-AutoThemeResumeTask
 
     'Synchronizing current theme...'

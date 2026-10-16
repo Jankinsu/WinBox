@@ -56,6 +56,30 @@ function New-AutoThemeAction {
     New-ScheduledTaskAction -Execute $wscript -Argument $launcherArguments
 }
 
+function New-AutoThemeLogonTaskXml {
+    param(
+        [string] $UserName = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name,
+        [string] $EnginePath = (Get-AutoThemePowerShellPath),
+        [string] $LauncherHostPath = (Get-AutoThemeWScriptPath),
+        [string] $LauncherPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'RunHidden.vbs')),
+        [string] $ScriptPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\AutoTheme\AutoTheme.ps1'))
+    )
+    $escapedUser = [System.Security.SecurityElement]::Escape($UserName)
+    $escapedLauncherHost = [System.Security.SecurityElement]::Escape($LauncherHostPath)
+    $launcherArguments = New-AutoThemeHiddenLauncherArguments -EnginePath $EnginePath -ScriptPath $ScriptPath -ScriptArguments @('-Mode', 'Sync') -LauncherPath $LauncherPath
+    $escapedLauncherArguments = [System.Security.SecurityElement]::Escape($launcherArguments)
+    @"
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Synchronize the current theme after the desktop finishes starting at sign-in.</Description></RegistrationInfo>
+  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>$escapedUser</UserId><Delay>PT30S</Delay></LogonTrigger></Triggers>
+  <Principals><Principal id="Author"><UserId>$escapedUser</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT5M</ExecutionTimeLimit><Enabled>true</Enabled></Settings>
+  <Actions Context="Author"><Exec><Command>$escapedLauncherHost</Command><Arguments>$escapedLauncherArguments</Arguments></Exec></Actions>
+</Task>
+"@
+}
+
 function Register-AutoThemeTask {
     param(
         [Parameter(Mandatory)][string] $Name,
@@ -104,6 +128,12 @@ function Register-AutoThemeResumeTask {
     $xml = New-AutoThemeResumeTaskXml
     Register-ScheduledTask -TaskName 'WinBox-AutoTheme-ResumeSync' -Xml $xml -Force | Out-Null
     '[OK] WinBox-AutoTheme-ResumeSync'
+}
+
+function Register-AutoThemeLogonSyncTask {
+    $xml = New-AutoThemeLogonTaskXml
+    Register-ScheduledTask -TaskName 'WinBox-AutoTheme-Sync' -Xml $xml -Force | Out-Null
+    '[OK] WinBox-AutoTheme-Sync'
 }
 
 function Update-AutoThemeSolarTasks {

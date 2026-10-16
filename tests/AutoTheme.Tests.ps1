@@ -39,6 +39,11 @@ Assert-Equal '//B //NoLogo "C:\WinBox\RunHidden.vbs" "C:\Windows\System32\Window
 $syncArguments = New-AutoThemeHiddenLauncherArguments -EnginePath 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -ScriptPath 'C:\WinBox\AutoTheme.ps1' -ScriptArguments @('-Mode', 'Sync') -LauncherPath 'C:\WinBox\RunHidden.vbs'
 Assert-Equal '//B //NoLogo "C:\WinBox\RunHidden.vbs" "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" "C:\WinBox\AutoTheme.ps1" "-Mode" "Sync"' $syncArguments 'Sync task launcher arguments'
 
+$logonXml = [xml](New-AutoThemeLogonTaskXml -UserName 'CONTOSO\Test User' -EnginePath 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -LauncherHostPath 'C:\Windows\System32\wscript.exe' -LauncherPath 'C:\WinBox\RunHidden.vbs' -ScriptPath 'C:\WinBox\AutoTheme.ps1')
+Assert-Equal 'CONTOSO\Test User' $logonXml.SelectSingleNode('//task:Principal/task:UserId', $namespace).InnerText 'Logon task user'
+Assert-Equal 'PT30S' $logonXml.SelectSingleNode('//task:LogonTrigger/task:Delay', $namespace).InnerText 'Logon task delay'
+Assert-Equal 'C:\Windows\System32\wscript.exe' $logonXml.SelectSingleNode('//task:Actions/task:Exec/task:Command', $namespace).InnerText 'Logon task launcher'
+
 $hiddenLauncher = Get-Content -Raw (Join-Path $PSScriptRoot '..\src\Common\RunHidden.vbs')
 if ($hiddenLauncher -notmatch 'WScript\.Quit shell\.Run\(command, 0, True\)') { throw 'Hidden launcher should wait for PowerShell and pass its result back to Task Scheduler.' }
 if ($hiddenLauncher -notmatch '-WindowStyle Hidden') { throw 'PowerShell should retain its hidden window setting.' }
