@@ -4,6 +4,8 @@
 
 # Local configuration
 Config.local.psd1
+/src/AutoTheme/Locations.local.json
+/src/AutoTheme/*.tmp.psd1
 
 # Local implementation plan
 /项目实现方案.md

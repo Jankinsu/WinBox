@@ -1,3 +1,5 @@
+. (Join-Path $PSScriptRoot 'CityCatalog.ps1')
+
 function Get-SunriseSunset {
     [CmdletBinding()]
     param(
@@ -99,14 +101,16 @@ function Get-AutoThemeConfig {
         throw 'In Config.local.psd1, select City or set custom coordinates. Remove the other location settings.'
     }
     if ($hasLocalCity -or $config.ContainsKey('City')) {
-        $cities = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'Locations.psd1')
+        $cities = Get-AutoThemeCityCatalog
         $city = if ($hasLocalCity) { $localConfig.City } else { $config.City }
-        if ($city -isnot [string] -or -not $cities.ContainsKey($city)) {
+        $preset = if ($city -is [string]) { Find-AutoThemeCity -Catalog $cities -Name $city }
+        if (-not $preset) {
             $availableCities = ($cities.Keys | Sort-Object) -join ', '
             throw "Unknown city preset '$city'. Available presets: $availableCities."
         }
-        $config.Latitude = $cities[$city].Latitude
-        $config.Longitude = $cities[$city].Longitude
+        $config.Latitude = $preset.Latitude
+        $config.Longitude = $preset.Longitude
+        if ($hasLocalCity) { $config.TimeZoneId = $preset.TimeZoneId }
     }
 
     foreach ($key in $localConfig.Keys) {

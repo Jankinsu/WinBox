@@ -21,21 +21,28 @@ Changes the Windows and app default color modes using local sunrise and sunset t
 
 - Sunrise and sunset are calculated offline.
 - Xi'an coordinates and China Standard Time are the defaults.
-- Choose a built-in city or set custom coordinates and a time zone in `src/AutoTheme/Config.local.psd1`.
+- Switch cities with one command, add personal presets, or enter custom coordinates.
 - Scheduled tasks synchronize the theme at sunrise and sunset, at sign-in, and after a supported resume event.
 - Tasks run as the current user and do not require administrator rights.
 
 ## Quick Start
 
-Run the scripts from the repository root in PowerShell:
+For the default location, Xi'an, run the installer in PowerShell from the repository root.
 
 ```powershell
 .\src\AutoTheme\Install.ps1
 ```
 
-To change the location, edit `src/AutoTheme/Config.local.psd1`. If the file is missing, copy `Config.local.example.psd1` from the same folder first. Set `City = 'Shanghai'` to select a preset, or omit `City` and set `Latitude` and `Longitude` in decimal degrees. Set `TimeZoneId` as well when using coordinates outside China Standard Time.
+For a different location, run `Set` directly. It also handles first-time installation. Run each line separately.
 
-Available presets are `Beijing`, `Shanghai`, `Xian`, `Nanjing`, `Hangzhou`, `Luoyang`, and `Guangzhou`. Run the installer again after changing the location to update the scheduled tasks. See the [AutoTheme guide](docs/auto-theme.md#location) for examples and coordinates.
+```powershell
+.\src\AutoTheme\Location.ps1 List
+.\src\AutoTheme\Location.ps1 Set -City 'Shanghai'
+.\src\AutoTheme\Location.ps1 Add -City 'Chengdu' -Latitude 30.5728 -Longitude 104.0668
+.\src\AutoTheme\Location.ps1 Set -City 'Chengdu'
+```
+
+`Add` saves a city to the list. `Set` selects the city, updates the scheduled tasks, and synchronizes the theme. Built-in cities accept Chinese and English names, such as `上海` and `Shanghai`. See the [AutoTheme guide](docs/auto-theme.md#location) for manual coordinates, time zones, and sunrise or sunset offsets.
 
 Uninstall scheduled tasks:
 

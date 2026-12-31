@@ -8,6 +8,22 @@ The calculation uses the [NOAA fractional-year solar equations](https://gml.noaa
 
 ## Location
 
+Run these commands separately in PowerShell from the repository root. `List` shows built-in and personal cities.
+
+```powershell
+.\src\AutoTheme\Location.ps1 List
+.\src\AutoTheme\Location.ps1 Set -City 'Shanghai'
+.\src\AutoTheme\Location.ps1 Add -City 'Chengdu' -Latitude 30.5728 -Longitude 104.0668
+.\src\AutoTheme\Location.ps1 Set -City 'Chengdu'
+.\src\AutoTheme\Location.ps1 Set -City 'Xian'
+```
+
+- `Add` requires latitude and longitude in decimal degrees and a name that is unique across the list. It saves the city in the Git-ignored `src/AutoTheme/Locations.local.json`. For locations outside China Standard Time, pass the Windows time zone ID with `-TimeZoneId`.
+- `Set` accepts either name in the table for built-in cities. It saves the selection in `Config.local.psd1`, uses the selected city's time zone, and preserves sunrise and sunset offsets. It registers the scheduled tasks on a fresh setup or updates them on an existing setup, then synchronizes the theme immediately.
+- After `Set` succeeds, look for `Installation completed.` in the output. The printed `Sunrise` and `Sunset` times include the configured offsets and use the selected city's time zone.
+
+### Manual configuration
+
 The default is Xi'an in China Standard Time. Edit `src/AutoTheme/Config.local.psd1` to change it. If the local file does not exist, run this command from the repository root to create it. Git ignores the local file.
 
 ```powershell
@@ -32,9 +48,9 @@ For a custom location, omit `City` and give the coordinates in decimal degrees. 
 }
 ```
 
-Existing local files with custom coordinates still work. When switching such a file to a preset, remove both coordinate entries before adding `City`.
+Existing local files with custom coordinates still work. If you edit the file manually to select a preset, remove both coordinate entries before adding `City`. The `Set` command makes this change automatically.
 
-| City value | City | Latitude | Longitude |
+| English name | Chinese name | Latitude | Longitude |
 | --- | --- | ---: | ---: |
 | `Beijing` | 北京 | 39.9042 | 116.4074 |
 | `Shanghai` | 上海 | 31.2304 | 121.4737 |
@@ -68,6 +84,8 @@ The runtime target is to switch within five minutes while Windows is awake. A re
 
 ## Troubleshooting
 
+- If a city name is rejected, run `.\src\AutoTheme\Location.ps1 List` to see the available names. To use an additional city, run `Add` before `Set`.
+- If updating the tasks fails, `Set` attempts to restore the previous configuration and tasks. If the script reports a rollback failure, run `Set` again or use `Install.ps1` to rebuild the tasks from the current configuration.
 - Run `.\src\AutoTheme\Solar.ps1` from the repository root to preview today's sunrise and sunset for the configured location. The preview displays the astronomical times before applying offsets.
 - Run `AutoTheme.ps1 -Mode Sync` to inspect calculated times and correct the current mode.
 - Check `%LOCALAPPDATA%\WinBox\Logs\AutoTheme.log` for errors from scheduled execution.

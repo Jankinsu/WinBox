@@ -29,6 +29,7 @@ try {
 
     'Synchronizing current theme...'
     & (Join-Path $PSScriptRoot 'AutoTheme.ps1') -Mode Sync
+    if ($LASTEXITCODE -ne 0) { throw "Theme synchronization failed (exit code $LASTEXITCODE)." }
     'Installation completed.'
 }
 catch {

@@ -21,21 +21,28 @@
 
 - 日出和日落时间在本地离线计算。
 - 默认使用西安坐标和中国标准时间。
-- 可在 `src/AutoTheme/Config.local.psd1` 中选择城市预设，也可填写自定义坐标和时区。
+- 可用一条命令切换城市，也支持添加本地候选城市和手动填写坐标。
 - 计划任务会在日出、日落、用户登录以及受支持的系统恢复事件后同步主题。
 - 任务以当前用户身份运行，无需管理员权限。
 
 ## 快速开始
 
-在 PowerShell 中从仓库根目录运行：
+如果使用默认地点西安，在 PowerShell 中从仓库根目录安装。
 
 ```powershell
 .\src\AutoTheme\Install.ps1
 ```
 
-要更换地点，请编辑 `src/AutoTheme/Config.local.psd1`。如果该文件还不存在，先复制同目录下的 `Config.local.example.psd1` 并将副本命名为 `Config.local.psd1`。填写 `City = 'Shanghai'` 可选择上海。要手动设置位置，请注释掉 `City`，并以十进制度数填写 `Latitude`（纬度）和 `Longitude`（经度）。若坐标位于中国标准时间以外的时区，请同时设置 `TimeZoneId`。
+如果使用其他地点，直接运行 `Set` 即可。它也支持首次安装。每条命令可单独粘贴到 PowerShell。
 
-可选地点包括北京（`Beijing`）、上海（`Shanghai`）、西安（`Xian`）、南京（`Nanjing`）、杭州（`Hangzhou`）、洛阳（`Luoyang`）和广州（`Guangzhou`）。修改地点后，重新运行安装脚本以更新计划任务。坐标和配置示例见 [AutoTheme 指南](docs/auto-theme.md#location)。
+```powershell
+.\src\AutoTheme\Location.ps1 List
+.\src\AutoTheme\Location.ps1 Set -City '上海'
+.\src\AutoTheme\Location.ps1 Add -City '成都' -Latitude 30.5728 -Longitude 104.0668
+.\src\AutoTheme\Location.ps1 Set -City '成都'
+```
+
+`Add` 只保存候选城市，`Set` 会保存选择、更新计划任务并立即同步主题。内置城市可用中文或英文名称，例如 `上海` 或 `Shanghai`。手动填写坐标、设置时区和日出日落偏移的方式见 [AutoTheme 指南](docs/auto-theme.md#location)。
 
 卸载计划任务：
 
