@@ -20,8 +20,8 @@ A lightweight Windows automation toolkit built primarily with PowerShell and nat
 Changes the Windows and app default color modes using local sunrise and sunset times. It runs as short PowerShell tasks and does not keep a process running in the background.
 
 - Sunrise and sunset are calculated offline.
-- Beijing coordinates and China Standard Time are the defaults.
-- Users can override the location and time zone in `src/AutoTheme/Config.local.psd1`.
+- Xi'an coordinates and China Standard Time are the defaults.
+- Choose a built-in city or set custom coordinates and a time zone in `src/AutoTheme/Config.local.psd1`.
 - Scheduled tasks synchronize the theme at sunrise and sunset, at sign-in, and after a supported resume event.
 - Tasks run as the current user and do not require administrator rights.
 
@@ -30,12 +30,12 @@ Changes the Windows and app default color modes using local sunrise and sunset t
 Run the scripts from the repository root in PowerShell:
 
 ```powershell
-Copy-Item .\src\AutoTheme\Config.local.example.psd1 .\src\AutoTheme\Config.local.psd1
-notepad .\src\AutoTheme\Config.local.psd1
 .\src\AutoTheme\Install.ps1
 ```
 
-The local configuration file is optional. Without it, AutoTheme uses Beijing by default. Set the latitude, longitude, and Windows time zone ID together when using a different location.
+To change the location, edit `src/AutoTheme/Config.local.psd1`. If the file is missing, copy `Config.local.example.psd1` from the same folder first. Set `City = 'Shanghai'` to select a preset, or omit `City` and set `Latitude` and `Longitude` in decimal degrees. Set `TimeZoneId` as well when using coordinates outside China Standard Time.
+
+Available presets are `Beijing`, `Shanghai`, `Xian`, `Nanjing`, `Hangzhou`, `Luoyang`, and `Guangzhou`. Run the installer again after changing the location to update the scheduled tasks. See the [AutoTheme guide](docs/auto-theme.md#location) for examples and coordinates.
 
 Uninstall scheduled tasks:
 

@@ -20,8 +20,8 @@
 根据本地日出和日落时间切换 Windows 及应用的默认颜色模式。它通过短时运行的 PowerShell 任务完成操作，不会在后台常驻进程。
 
 - 日出和日落时间在本地离线计算。
-- 默认使用北京坐标和中国标准时间。
-- 用户可以在 `src/AutoTheme/Config.local.psd1` 中自定义位置和时区。
+- 默认使用西安坐标和中国标准时间。
+- 可在 `src/AutoTheme/Config.local.psd1` 中选择城市预设，也可填写自定义坐标和时区。
 - 计划任务会在日出、日落、用户登录以及受支持的系统恢复事件后同步主题。
 - 任务以当前用户身份运行，无需管理员权限。
 
@@ -30,12 +30,12 @@
 在 PowerShell 中从仓库根目录运行：
 
 ```powershell
-Copy-Item .\src\AutoTheme\Config.local.example.psd1 .\src\AutoTheme\Config.local.psd1
-notepad .\src\AutoTheme\Config.local.psd1
 .\src\AutoTheme\Install.ps1
 ```
 
-本地配置文件是可选的。未创建该文件时，AutoTheme 默认使用北京位置。若要使用其他位置，请同时设置纬度、经度和 Windows 时区 ID。
+要更换地点，请编辑 `src/AutoTheme/Config.local.psd1`。如果该文件还不存在，先复制同目录下的 `Config.local.example.psd1` 并将副本命名为 `Config.local.psd1`。填写 `City = 'Shanghai'` 可选择上海。要手动设置位置，请注释掉 `City`，并以十进制度数填写 `Latitude`（纬度）和 `Longitude`（经度）。若坐标位于中国标准时间以外的时区，请同时设置 `TimeZoneId`。
+
+可选地点包括北京（`Beijing`）、上海（`Shanghai`）、西安（`Xian`）、南京（`Nanjing`）、杭州（`Hangzhou`）、洛阳（`Luoyang`）和广州（`Guangzhou`）。修改地点后，重新运行安装脚本以更新计划任务。坐标和配置示例见 [AutoTheme 指南](docs/auto-theme.md#location)。
 
 卸载计划任务：
 

@@ -7,6 +7,49 @@ function Assert-Equal {
     if ($Expected -ne $Actual) { throw "$Message Expected '$Expected', got '$Actual'." }
 }
 
+$locationsPath = Join-Path $PSScriptRoot '..\src\AutoTheme\Locations.psd1'
+$locations = Import-PowerShellDataFile -LiteralPath $locationsPath
+$testLocalConfig = Join-Path ([IO.Path]::GetTempPath()) ("WinBox-{0}.psd1" -f [guid]::NewGuid())
+try {
+    $defaultConfig = Get-AutoThemeConfig -LocalConfigPath $testLocalConfig
+    Assert-Equal 'Xian' $defaultConfig.City 'Default city'
+    Assert-Equal 34.3416 $defaultConfig.Latitude 'Default latitude'
+    Assert-Equal 108.9398 $defaultConfig.Longitude 'Default longitude'
+    Assert-Equal 'China Standard Time' $defaultConfig.TimeZoneId 'Default time zone'
+
+    foreach ($city in @('Beijing', 'Shanghai', 'Xian', 'Nanjing', 'Hangzhou', 'Luoyang', 'Guangzhou')) {
+        Set-Content -LiteralPath $testLocalConfig -Value "@{ City = '$city' }"
+        $cityConfig = Get-AutoThemeConfig -LocalConfigPath $testLocalConfig
+        Assert-Equal $locations[$city].Latitude $cityConfig.Latitude "$city latitude"
+        Assert-Equal $locations[$city].Longitude $cityConfig.Longitude "$city longitude"
+    }
+
+    Set-Content -LiteralPath $testLocalConfig -Value '@{ Latitude = 34.25; Longitude = 108.95; SunsetOffsetMinutes = 15 }'
+    $customConfig = Get-AutoThemeConfig -LocalConfigPath $testLocalConfig
+    Assert-Equal 34.25 $customConfig.Latitude 'Custom latitude'
+    Assert-Equal 108.95 $customConfig.Longitude 'Custom longitude'
+    Assert-Equal 15 $customConfig.SunsetOffsetMinutes 'Custom sunset offset'
+
+    $invalidConfigs = @{
+        "@{ City = 'Unknown' }" = 'Unknown city preset*'
+        "@{ City = 'Shanghai'; Latitude = 34.25; Longitude = 108.95 }" = 'In Config.local.psd1, select City or set custom coordinates*'
+    }
+    foreach ($invalidConfig in $invalidConfigs.Keys) {
+        Set-Content -LiteralPath $testLocalConfig -Value $invalidConfig
+        $configError = $null
+        try { $null = Get-AutoThemeConfig -LocalConfigPath $testLocalConfig }
+        catch { $configError = $_.Exception.Message }
+        if ($configError -notlike $invalidConfigs[$invalidConfig]) {
+            throw "Invalid configuration did not produce the expected error: $invalidConfig"
+        }
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $testLocalConfig) {
+        Remove-Item -LiteralPath $testLocalConfig
+    }
+}
+
 $solar = Get-SunriseSunset -Date ([datetime]'2026-10-15') -Latitude 39.9042 -Longitude 116.4074 -TimeZoneId 'China Standard Time'
 Assert-Equal ([datetime]'2026-10-15') $solar.Date 'Solar date'
 if ($solar.Sunrise -ge $solar.Sunset) { throw 'Sunrise should precede sunset.' }

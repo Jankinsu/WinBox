@@ -89,11 +89,28 @@ function Get-AutoThemeConfig {
     }
     $config = Import-PowerShellDataFile -LiteralPath $ConfigPath
 
+    $localConfig = @{}
     if (Test-Path -LiteralPath $LocalConfigPath -PathType Leaf) {
         $localConfig = Import-PowerShellDataFile -LiteralPath $LocalConfigPath
-        foreach ($key in $localConfig.Keys) {
-            $config[$key] = $localConfig[$key]
+    }
+
+    $hasLocalCity = $localConfig.ContainsKey('City')
+    if ($hasLocalCity -and ($localConfig.ContainsKey('Latitude') -or $localConfig.ContainsKey('Longitude'))) {
+        throw 'In Config.local.psd1, select City or set custom coordinates. Remove the other location settings.'
+    }
+    if ($hasLocalCity -or $config.ContainsKey('City')) {
+        $cities = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'Locations.psd1')
+        $city = if ($hasLocalCity) { $localConfig.City } else { $config.City }
+        if ($city -isnot [string] -or -not $cities.ContainsKey($city)) {
+            $availableCities = ($cities.Keys | Sort-Object) -join ', '
+            throw "Unknown city preset '$city'. Available presets: $availableCities."
         }
+        $config.Latitude = $cities[$city].Latitude
+        $config.Longitude = $cities[$city].Longitude
+    }
+
+    foreach ($key in $localConfig.Keys) {
+        $config[$key] = $localConfig[$key]
     }
 
     foreach ($key in @('Latitude', 'Longitude', 'TimeZoneId', 'SunriseOffsetMinutes', 'SunsetOffsetMinutes')) {
@@ -147,9 +164,9 @@ function Get-ConfiguredLocalNow {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
-    $chinaTimeZone = [TimeZoneInfo]::FindSystemTimeZoneById('China Standard Time')
-    $chinaToday = ([TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow, $chinaTimeZone)).Date
-    $result = Get-SunriseSunset -Date $chinaToday -Latitude 39.9042 -Longitude 116.4074 -TimeZoneId 'China Standard Time'
+    $config = Get-AutoThemeConfig
+    $today = Get-ConfiguredLocalNow -TimeZoneId $config.TimeZoneId
+    $result = Get-SunriseSunset -Date $today -Latitude $config.Latitude -Longitude $config.Longitude -TimeZoneId $config.TimeZoneId
     'Date: {0:yyyy-MM-dd}' -f $result.Date
     'Sunrise: {0:HH:mm}' -f $result.Sunrise
     'Sunset: {0:HH:mm}' -f $result.Sunset

@@ -4,9 +4,49 @@
 
 AutoTheme writes the current user's `AppsUseLightTheme` and `SystemUsesLightTheme` values under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`. It broadcasts a settings-change message after a change. Windows apps that use the system preference can follow it; apps with their own theme setting may not.
 
-The default location is Beijing (latitude 39.9042, longitude 116.4074) in China Standard Time. Copy `Config.local.example.psd1` to `Config.local.psd1` to override coordinates, Windows time zone ID, and sunrise/sunset offsets. The local file is ignored by Git.
-
 The calculation uses the [NOAA fractional-year solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) and the standard 90.833 degree apparent sunrise/sunset zenith. It converts event instants into the configured Windows time zone, including daylight-saving rules. Polar day/night dates are reported as unsupported because no sunrise/sunset event exists.
+
+## Location
+
+The default is Xi'an in China Standard Time. Edit `src/AutoTheme/Config.local.psd1` to change it. If the local file does not exist, run this command from the repository root to create it. Git ignores the local file.
+
+```powershell
+Copy-Item .\src\AutoTheme\Config.local.example.psd1 .\src\AutoTheme\Config.local.psd1
+```
+
+Select a city in `Config.local.psd1`:
+
+```powershell
+@{
+    City = 'Shanghai'
+}
+```
+
+For a custom location, omit `City` and give the coordinates in decimal degrees. The time zone defaults to China Standard Time.
+
+```powershell
+@{
+    Latitude = 34.25
+    Longitude = 108.95
+    TimeZoneId = 'China Standard Time'
+}
+```
+
+Existing local files with custom coordinates still work. When switching such a file to a preset, remove both coordinate entries before adding `City`.
+
+| City value | City | Latitude | Longitude |
+| --- | --- | ---: | ---: |
+| `Beijing` | 北京 | 39.9042 | 116.4074 |
+| `Shanghai` | 上海 | 31.2304 | 121.4737 |
+| `Xian` | 西安 | 34.3416 | 108.9398 |
+| `Nanjing` | 南京 | 32.0603 | 118.7969 |
+| `Hangzhou` | 杭州 | 30.2741 | 120.1551 |
+| `Luoyang` | 洛阳 | 34.6197 | 112.4539 |
+| `Guangzhou` | 广州 | 23.1291 | 113.2644 |
+
+The presets use approximate city center coordinates from [city coordinate references](https://www.w3ctool.com/tools/coordinate-converter), [the China city coordinate table](https://gmap.net/china-city-coordinates) and [the Luoyang municipal government location](https://en.wikipedia.org/wiki/Luoyang).
+
+You can also set `SunriseOffsetMinutes` and `SunsetOffsetMinutes` in the local file. After editing, run `.\src\AutoTheme\Install.ps1` from the repository root to update the scheduled triggers and synchronize the theme. The installer prints the effective coordinates, time zone, and switching times with offsets applied.
 
 ## Scheduled Tasks
 
@@ -28,6 +68,7 @@ The runtime target is to switch within five minutes while Windows is awake. A re
 
 ## Troubleshooting
 
+- Run `.\src\AutoTheme\Solar.ps1` from the repository root to preview today's sunrise and sunset for the configured location. The preview displays the astronomical times before applying offsets.
 - Run `AutoTheme.ps1 -Mode Sync` to inspect calculated times and correct the current mode.
 - Check `%LOCALAPPDATA%\WinBox\Logs\AutoTheme.log` for errors from scheduled execution.
 - Verify the configured coordinates and time zone are for the same region.

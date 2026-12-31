@@ -1,7 +1,6 @@
 @{
-    # Beijing default. Use Config.local.psd1 for a personal location override.
-    Latitude = 39.9042
-    Longitude = 116.4074
+    # Use Config.local.psd1 to select another city or set coordinates.
+    City = 'Xian'
     TimeZoneId = 'China Standard Time'
     SunriseOffsetMinutes = 0
     SunsetOffsetMinutes = 0
