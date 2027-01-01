@@ -14,7 +14,7 @@ With no fixed location in the local configuration, the installer enables automat
 
 Windows location supplies the coordinates and the current Windows time zone is recorded with each accepted fix. Sign-in, resume and daily refresh can check for a new position at most once per hour. The hidden path checks access before asking Windows for a position. AutoTheme continues using the last accepted position when a request times out, permission is unavailable, or the position is unsuitable. Until the first accepted fix, it uses Xi'an. An accepted fix is no more than ten minutes old at the time of acquisition and has reported accuracy within 25 km. Cached coordinates are rounded to two decimal places and stored in the Git-ignored `src/AutoTheme/.location/` directory. WinBox does not call a separate IP geolocation web service.
 
-After running `Auto`, check the `Effective location` line. It describes the location used to calculate the schedule. For a Windows or cached fix, AutoTheme reports the closest preset within 50 km and its distance, or displays the coordinates. The nearby name is an estimate based on the local catalog. `Set` switches back to a fixed city.
+After running `Auto`, check the location in the summary. It describes the location used to calculate the schedule. For a Windows or cached fix, AutoTheme reports the closest preset within 50 km and its distance, or displays the coordinates. The nearby name is an estimate based on the local catalog. `Set` switches back to a fixed city.
 
 Run this read-only command from the repository root to inspect the location later.
 
@@ -22,13 +22,13 @@ Run this read-only command from the repository root to inspect the location late
 .\src\AutoTheme\Location.ps1 Status
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `Mode` | `Auto` follows Windows location. `Manual` uses a fixed city or custom coordinates. |
-| `Source` | `Windows` is a successful fix, `Cached` is the last accepted fix after a failed refresh, `Default` is the Xi'an fallback, and `Manual` is the fixed location. |
-| `Location`, `Latitude`, `Longitude` | The location label and coordinates used for the schedule. |
-| `LastResult`, `Provider`, `AccuracyMeters` | The latest location result and the provider and reported accuracy of the accepted fix, when available. |
-| `LightAt`, `DarkAt` | Today's switching times in the displayed time zone, including the configured offsets. |
+The summary shows the location, its source, and today's switching times with offsets applied. A notice explains when AutoTheme uses the last accepted location or the Xi'an fallback.
+
+```powershell
+.\src\AutoTheme\Location.ps1 Status -Details
+```
+
+The detail view includes coordinates, provider, reported accuracy, the latest result, and the last attempt and fix times in UTC. Fields without data show a dash. Summary labels use Chinese for Chinese regional formats and English otherwise.
 
 See the [Windows location verification guide](location-probe.md) for testing the foreground and scheduled paths.
 
@@ -46,7 +46,7 @@ Run these commands separately in PowerShell from the repository root. `List` sho
 
 - `Add` requires latitude and longitude in decimal degrees and a name that is unique across the list. It saves the city in the Git-ignored `src/AutoTheme/Locations.local.json`. For locations outside China Standard Time, pass the Windows time zone ID with `-TimeZoneId`.
 - `Set` accepts either name in the table for built-in cities. It saves the selection in `Config.local.psd1`, uses the selected city's time zone, and preserves sunrise and sunset offsets. It registers the scheduled tasks on a fresh setup or updates them on an existing setup, then synchronizes the theme immediately.
-- After `Set` succeeds, look for `Installation completed.` in the output. The printed `Sunrise` and `Sunset` times include the configured offsets and use the selected city's time zone.
+- After `Set` succeeds, the summary reports the effective location, switching times, scheduled task update and synchronized theme. Use `-Verbose` with `Set`, `Auto` or the installer to see the individual task results.
 
 ### Manual configuration
 

@@ -27,13 +27,13 @@ If the WinBox location window appears, select **Request Windows location** and a
 
 ### 3. Verify the result
 
-Look for `Installation completed.` in the installer output. Then check the location and today's switching times.
+Look for `[DONE] AutoTheme installed` in the installer summary. Then check the location and today's switching times.
 
 ```powershell
 .\src\AutoTheme\Location.ps1 Status
 ```
 
-`Location` shows the effective location. `LightAt` and `DarkAt` show today's configured switching times in the displayed time zone. This command does not change settings.
+The summary shows the effective location and today's light and dark switching times in the displayed time zone. Add `-Details` for coordinates and location diagnostics. This command does not change settings. The labels follow the regional format language (Chinese or English).
 
 ## Common actions
 
@@ -45,7 +45,7 @@ Run the commands from the project folder. Each example is a separate operation.
 .\src\AutoTheme\Location.ps1 Auto
 ```
 
-This replaces a fixed location with automatic location, updates the scheduled tasks, and prints `Effective location`.
+This replaces a fixed location with automatic location and prints the effective location and task update result. Add `-Verbose` to see the individual tasks.
 
 ### List available cities
 

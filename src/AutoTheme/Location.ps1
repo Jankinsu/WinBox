@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
     [ValidateSet('List', 'Add', 'Set', 'Auto', 'Status')]
@@ -14,11 +14,13 @@ param(
     [double] $Longitude,
 
     [ValidateNotNullOrEmpty()]
-    [string] $TimeZoneId = 'China Standard Time'
+    [string] $TimeZoneId = 'China Standard Time',
+    [switch] $Details
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Solar.ps1')
+. (Join-Path $PSScriptRoot 'Presentation.ps1')
 
 function New-CityConfigText {
     param([string] $Text, [string] $CityKey, [switch] $UseAutomaticLocation)
@@ -66,6 +68,7 @@ function Set-LocationFile {
     }
 }
 
+if ($Details -and $Action -ne 'Status') { throw '-Details is available with Status.' }
 if ($Action -in @('List', 'Auto', 'Status')) {
     if ($City -or $PSBoundParameters.ContainsKey('Latitude') -or $PSBoundParameters.ContainsKey('Longitude') -or
         $PSBoundParameters.ContainsKey('TimeZoneId')) { throw "$Action takes no location arguments." }
@@ -77,21 +80,7 @@ if ($Action -eq 'List') {
 if ($Action -eq 'Status') {
     $config = Get-AutoThemeConfig
     $times = Get-AutoThemeSolarTimes -Config $config
-    [pscustomobject]@{
-        Mode = $config.LocationMode
-        Source = $config.LocationSource
-        Location = Get-AutoThemeLocationLabel -Config $config
-        Latitude = $config.Latitude
-        Longitude = $config.Longitude
-        TimeZone = $config.TimeZoneId
-        LastResult = $config.LocationStatus
-        LastAttemptUtc = $config.LocationAttemptUtc
-        LastFixUtc = $config.LocationFixUtc
-        Provider = $config.LocationProvider
-        AccuracyMeters = $config.LocationAccuracyMeters
-        LightAt = $times.Sunrise.ToString('HH:mm')
-        DarkAt = $times.Sunset.ToString('HH:mm')
-    } | Format-List
+    Show-AutoThemeSummary -Config $config -Times $times -Details:$Details
     return
 }
 
@@ -162,9 +151,8 @@ try {
 
     Set-LocationFile -StagedPath $stagedPath -Destination $configPath
     try {
-        if ($Action -eq 'Set') { "Selected city: $($selected.Name) ($($selected.Key))" }
         $LASTEXITCODE = 0
-        & (Join-Path $PSScriptRoot 'Install.ps1') -RequestLocation:($Action -eq 'Auto')
+        & (Join-Path $PSScriptRoot 'Install.ps1') -RequestLocation:($Action -eq 'Auto') -LocationCommand
         if ($LASTEXITCODE -ne 0) { throw "AutoTheme installation failed (exit code $LASTEXITCODE)." }
     }
     catch {
@@ -188,9 +176,11 @@ try {
             }
         }
         catch {
-            throw "City change failed: $($failure.Exception.Message) Rollback failed: $($_.Exception.Message). Re-run Location.ps1 Set or Install.ps1 to repair the tasks."
+            $rollback = Get-AutoThemeText '恢复失败。请重新运行当前命令或 Install.ps1。' 'Rollback failed. Retry this command or run Install.ps1.'
+            throw "$($failure.Exception.Message) $rollback $($_.Exception.Message)"
         }
-        throw "City change failed. The previous configuration and tasks were restored. $($failure.Exception.Message)"
+        $rollback = Get-AutoThemeText '已恢复之前的地点配置和计划任务。' 'The previous configuration and tasks were restored.'
+        throw "$($failure.Exception.Message) $rollback"
     }
 }
 finally {

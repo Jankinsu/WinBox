@@ -27,13 +27,13 @@ cd WinBox
 
 ### 3. 确认生效
 
-安装输出出现 `Installation completed.` 后，可查看生效地点和当天的切换时间。
+安装摘要出现 `[完成] AutoTheme 已安装` 后，可查看生效地点和当天的切换时间。
 
 ```powershell
 .\src\AutoTheme\Location.ps1 Status
 ```
 
-`Location` 是生效地点，`LightAt` 和 `DarkAt` 是按输出中的时区显示的当天浅色、深色切换时间。此命令只读取状态。
+摘要会显示生效地点和所在时区的当天切换时间。加 `-Details` 可以查看经纬度和定位诊断。此命令只读取状态，标签随区域格式语言显示为中文或英文。
 
 ## 常用操作
 
@@ -45,7 +45,7 @@ cd WinBox
 .\src\AutoTheme\Location.ps1 Auto
 ```
 
-这会从固定地点切换到自动定位，更新计划任务，并打印 `Effective location` 供核对。
+这会从固定地点切换到自动定位，摘要会显示生效地点和任务更新结果。加 `-Verbose` 可以查看各项任务。
 
 ### 查看候选城市
 

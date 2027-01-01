@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)]
     [ValidateSet('Light', 'Dark', 'Sync', 'LocationSync', 'Refresh')]
-    [string] $Mode
+    [string] $Mode,
+    [switch] $PassThru
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,17 +77,23 @@ try {
     }
 
     $times = Get-AutoThemeSolarTimes -Config $config
-    "Sunrise: {0:HH:mm}" -f $times.Sunrise
-    "Sunset: {0:HH:mm}" -f $times.Sunset
-    "Current: {0:HH:mm}" -f $times.Now
     $target = Get-ExpectedTheme -Now $times.Now -Sunrise $times.Sunrise -Sunset $times.Sunset
-    "Expected theme: $target"
-    Set-Theme -Target $target
+    if ($PassThru) {
+        Set-Theme -Target $target | ForEach-Object { Write-Verbose $_ }
+    }
+    else {
+        "Sunrise: {0:HH:mm}" -f $times.Sunrise
+        "Sunset: {0:HH:mm}" -f $times.Sunset
+        "Current: {0:HH:mm}" -f $times.Now
+        "Expected theme: $target"
+        Set-Theme -Target $target
+    }
     if ($needsScheduleUpdate) {
         . (Join-Path $PSScriptRoot '..\Common\TaskScheduler.ps1')
         Update-AutoThemeSolarTasks -Config $config
         if ($config.LocationMode -eq 'Auto') { Set-AutoThemeLocationSchedule -Config $config }
     }
+    if ($PassThru) { $target }
     exit 0
 }
 catch {
@@ -97,6 +104,7 @@ catch {
         Add-Content -LiteralPath (Join-Path $logDirectory 'AutoTheme.log') -Value ('{0:u} {1}' -f (Get-Date), $message)
     }
     catch { }
+    if ($PassThru) { throw }
     Write-Error $message -ErrorAction Continue
     exit 1
 }

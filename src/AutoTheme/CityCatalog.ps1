@@ -1,4 +1,4 @@
-function Find-AutoThemeCity {
+﻿function Find-AutoThemeCity {
     param([hashtable] $Catalog, [string] $Name)
 
     if ($Catalog.ContainsKey($Name)) { return $Catalog[$Name] }
@@ -47,7 +47,7 @@ function Get-AutoThemeCityCatalog {
 }
 
 function Get-AutoThemeLocationLabel {
-    param([Parameter(Mandatory)][hashtable] $Config)
+    param([Parameter(Mandatory)][hashtable] $Config, [switch] $NameOnly)
 
     try { $catalog = Get-AutoThemeCityCatalog }
     catch { $catalog = @{} }
@@ -55,6 +55,7 @@ function Get-AutoThemeLocationLabel {
     if ($Config.City) {
         $city = Find-AutoThemeCity -Catalog $catalog -Name $Config.City
         $name = if ($city) { $city.Name } else { $Config.City }
+        if ($NameOnly) { return $name }
         if ($Config.LocationSource -eq 'Default') { return "$name (default fallback)" }
         return "$name (fixed city)"
     }
@@ -84,8 +85,13 @@ function Get-AutoThemeLocationLabel {
             }
         }
         if ($nearest) {
+            if ($NameOnly) {
+                if ((Get-Culture).Name -like 'zh*') { return ('{0}附近（距预设约 {1:0} 公里）' -f $nearest.Name, $nearestKm) }
+                return 'Near {0} (about {1:0} km from preset)' -f $nearest.Name, $nearestKm
+            }
             return 'Near {0} (about {1:0} km from preset, {2})' -f $nearest.Name, $nearestKm, $source
         }
     }
+    if ($NameOnly) { return $coordinates }
     return "$coordinates ($source)"
 }
