@@ -66,7 +66,7 @@ function New-AutoThemeLogonTaskXml {
     )
     $escapedUser = [System.Security.SecurityElement]::Escape($UserName)
     $escapedLauncherHost = [System.Security.SecurityElement]::Escape($LauncherHostPath)
-    $launcherArguments = New-AutoThemeHiddenLauncherArguments -EnginePath $EnginePath -ScriptPath $ScriptPath -ScriptArguments @('-Mode', 'Sync') -LauncherPath $LauncherPath
+    $launcherArguments = New-AutoThemeHiddenLauncherArguments -EnginePath $EnginePath -ScriptPath $ScriptPath -ScriptArguments @('-Mode', 'LocationSync') -LauncherPath $LauncherPath
     $escapedLauncherArguments = [System.Security.SecurityElement]::Escape($launcherArguments)
     @"
 <?xml version="1.0" encoding="UTF-16"?>
@@ -110,7 +110,7 @@ function New-AutoThemeResumeTaskXml {
     )
     $escapedUser = [System.Security.SecurityElement]::Escape($userName)
     $escapedLauncherHost = [System.Security.SecurityElement]::Escape($LauncherHostPath)
-    $launcherArguments = New-AutoThemeHiddenLauncherArguments -EnginePath $EnginePath -ScriptPath $ScriptPath -ScriptArguments @('-Mode', 'Sync') -LauncherPath $LauncherPath
+    $launcherArguments = New-AutoThemeHiddenLauncherArguments -EnginePath $EnginePath -ScriptPath $ScriptPath -ScriptArguments @('-Mode', 'LocationSync') -LauncherPath $LauncherPath
     $escapedLauncherArguments = [System.Security.SecurityElement]::Escape($launcherArguments)
     @"
 <?xml version="1.0" encoding="UTF-16"?>
@@ -138,13 +138,9 @@ function Register-AutoThemeLogonSyncTask {
 
 function Update-AutoThemeSolarTasks {
     param([Parameter(Mandatory)][hashtable] $Config)
-    $configuredNow = Get-ConfiguredLocalNow -TimeZoneId ([string]$Config.TimeZoneId)
-    $events = Get-SunriseSunset -Date $configuredNow -Latitude ([double]$Config.Latitude) -Longitude ([double]$Config.Longitude) -TimeZoneId ([string]$Config.TimeZoneId)
-    $sunrise = $events.Sunrise.AddMinutes([double]$Config.SunriseOffsetMinutes)
-    $sunset = $events.Sunset.AddMinutes([double]$Config.SunsetOffsetMinutes)
-    if ($sunrise.Date -ne $events.Date -or $sunset.Date -ne $events.Date -or $sunrise -ge $sunset) {
-        throw 'Configured offsets produce invalid event times for this date.'
-    }
+    $times = Get-AutoThemeSolarTimes -Config $Config
+    $sunrise = $times.Sunrise
+    $sunset = $times.Sunset
     $timeZone = [TimeZoneInfo]::FindSystemTimeZoneById([string]$Config.TimeZoneId)
     $machineSunrise = [TimeZoneInfo]::ConvertTimeFromUtc([TimeZoneInfo]::ConvertTimeToUtc([datetime]::SpecifyKind($sunrise, [DateTimeKind]::Unspecified), $timeZone), [TimeZoneInfo]::Local)
     $machineSunset = [TimeZoneInfo]::ConvertTimeFromUtc([TimeZoneInfo]::ConvertTimeToUtc([datetime]::SpecifyKind($sunset, [DateTimeKind]::Unspecified), $timeZone), [TimeZoneInfo]::Local)

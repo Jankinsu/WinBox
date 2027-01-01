@@ -6,6 +6,8 @@
 Config.local.psd1
 /src/AutoTheme/Locations.local.json
 /src/AutoTheme/*.tmp.psd1
+/tests/.location-probe/
+/src/AutoTheme/.location/
 
 # Local implementation plan
 /项目实现方案.md

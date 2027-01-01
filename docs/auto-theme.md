@@ -8,6 +8,32 @@ The calculation uses the [NOAA fractional-year solar equations](https://gml.noaa
 
 ## Location
 
+### Automatic location
+
+With no fixed location in the local configuration, the installer enables automatic location. Run `.\src\AutoTheme\Location.ps1 Auto` to enable it on an existing setup or retry foreground authorization. The command clears the fixed city, coordinates and time zone from the local configuration and keeps any sunrise or sunset offsets. In the foreground window, select **Request Windows location** and approve access if Windows prompts.
+
+Windows location supplies the coordinates and the current Windows time zone is recorded with each accepted fix. Sign-in, resume and daily refresh can check for a new position at most once per hour. The hidden path checks access before asking Windows for a position. AutoTheme continues using the last accepted position when a request times out, permission is unavailable, or the position is unsuitable. Until the first accepted fix, it uses Xi'an. An accepted fix is no more than ten minutes old at the time of acquisition and has reported accuracy within 25 km. Cached coordinates are rounded to two decimal places and stored in the Git-ignored `src/AutoTheme/.location/` directory. WinBox does not call a separate IP geolocation web service.
+
+After running `Auto`, check the `Effective location` line. It describes the location used to calculate the schedule. For a Windows or cached fix, AutoTheme reports the closest preset within 50 km and its distance, or displays the coordinates. The nearby name is an estimate based on the local catalog. `Set` switches back to a fixed city.
+
+Run this read-only command from the repository root to inspect the location later.
+
+```powershell
+.\src\AutoTheme\Location.ps1 Status
+```
+
+| Field | Meaning |
+| --- | --- |
+| `Mode` | `Auto` follows Windows location. `Manual` uses a fixed city or custom coordinates. |
+| `Source` | `Windows` is a successful fix, `Cached` is the last accepted fix after a failed refresh, `Default` is the Xi'an fallback, and `Manual` is the fixed location. |
+| `Location`, `Latitude`, `Longitude` | The location label and coordinates used for the schedule. |
+| `LastResult`, `Provider`, `AccuracyMeters` | The latest location result and the provider and reported accuracy of the accepted fix, when available. |
+| `LightAt`, `DarkAt` | Today's switching times in the displayed time zone, including the configured offsets. |
+
+See the [Windows location verification guide](location-probe.md) for testing the foreground and scheduled paths.
+
+### City commands
+
 Run these commands separately in PowerShell from the repository root. `List` shows built-in and personal cities.
 
 ```powershell
@@ -24,7 +50,7 @@ Run these commands separately in PowerShell from the repository root. `List` sho
 
 ### Manual configuration
 
-The default is Xi'an in China Standard Time. Edit `src/AutoTheme/Config.local.psd1` to change it. If the local file does not exist, run this command from the repository root to create it. Git ignores the local file.
+Edit `src/AutoTheme/Config.local.psd1` to use a fixed location or set offsets. If the local file does not exist, run this command from the repository root to create it. Git ignores the local file.
 
 ```powershell
 Copy-Item .\src\AutoTheme\Config.local.example.psd1 .\src\AutoTheme\Config.local.psd1

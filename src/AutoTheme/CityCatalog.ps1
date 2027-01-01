@@ -45,3 +45,47 @@ function Get-AutoThemeCityCatalog {
     }
     return $catalog
 }
+
+function Get-AutoThemeLocationLabel {
+    param([Parameter(Mandatory)][hashtable] $Config)
+
+    try { $catalog = Get-AutoThemeCityCatalog }
+    catch { $catalog = @{} }
+
+    if ($Config.City) {
+        $city = Find-AutoThemeCity -Catalog $catalog -Name $Config.City
+        $name = if ($city) { $city.Name } else { $Config.City }
+        if ($Config.LocationSource -eq 'Default') { return "$name (default fallback)" }
+        return "$name (fixed city)"
+    }
+
+    $coordinates = [string]::Format([Globalization.CultureInfo]::InvariantCulture,
+        '{0:0.00}, {1:0.00}', $Config.Latitude, $Config.Longitude)
+    $source = switch ($Config.LocationSource) {
+        'Windows' { 'Windows location' }
+        'Cached' { 'last known location' }
+        default { 'custom coordinates' }
+    }
+    if ($Config.LocationMode -eq 'Auto') {
+        # Report nearby catalog entries as estimates, without guessing administrative boundaries.
+        $radians = [math]::PI / 180
+        $latitude = $Config.Latitude * $radians
+        $nearest = $null
+        $nearestKm = 50.0
+        foreach ($city in ($catalog.Values | Sort-Object Key)) {
+            $cityLatitude = $city.Latitude * $radians
+            $latHalf = [math]::Sin(($cityLatitude - $latitude) / 2)
+            $lonHalf = [math]::Sin(($city.Longitude - $Config.Longitude) * $radians / 2)
+            $a = $latHalf * $latHalf + [math]::Cos($latitude) * [math]::Cos($cityLatitude) * $lonHalf * $lonHalf
+            $distanceKm = 12742 * [math]::Asin([math]::Sqrt([math]::Max(0.0, [math]::Min(1.0, $a))))
+            if ($distanceKm -le $nearestKm) {
+                $nearest = $city
+                $nearestKm = $distanceKm
+            }
+        }
+        if ($nearest) {
+            return 'Near {0} (about {1:0} km from preset, {2})' -f $nearest.Name, $nearestKm, $source
+        }
+    }
+    return "$coordinates ($source)"
+}

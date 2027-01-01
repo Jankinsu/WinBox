@@ -2,6 +2,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\src\AutoTheme\Solar.ps1')
 . (Join-Path $PSScriptRoot '..\src\Common\TaskScheduler.ps1')
 
+# Keep the default-location checks independent of the real user's location cache.
+function Get-AutoThemeLocationState {}
+
 function Assert-Equal {
     param($Expected, $Actual, [string] $Message)
     if ($Expected -ne $Actual) { throw "$Message Expected '$Expected', got '$Actual'." }
@@ -77,7 +80,7 @@ Assert-Equal 'CONTOSO\Test User' $resumeXml.SelectSingleNode('//task:Principal/t
 $eventSubscription = [System.Net.WebUtility]::HtmlDecode($resumeXml.SelectSingleNode('//task:EventTrigger/task:Subscription', $namespace).InnerText)
 if ($eventSubscription -notmatch "Power-Troubleshooter" -or $eventSubscription -notmatch 'EventID=1') { throw 'Resume task should subscribe to the Windows resume event.' }
 Assert-Equal 'C:\Windows\System32\wscript.exe' $resumeXml.SelectSingleNode('//task:Actions/task:Exec/task:Command', $namespace).InnerText 'Resume task launcher'
-Assert-Equal '//B //NoLogo "C:\WinBox\RunHidden.vbs" "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" "C:\WinBox\AutoTheme.ps1" "-Mode" "Sync"' $resumeXml.SelectSingleNode('//task:Actions/task:Exec/task:Arguments', $namespace).InnerText 'Resume task action'
+Assert-Equal '//B //NoLogo "C:\WinBox\RunHidden.vbs" "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" "C:\WinBox\AutoTheme.ps1" "-Mode" "LocationSync"' $resumeXml.SelectSingleNode('//task:Actions/task:Exec/task:Arguments', $namespace).InnerText 'Resume task action'
 
 $syncArguments = New-AutoThemeHiddenLauncherArguments -EnginePath 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -ScriptPath 'C:\WinBox\AutoTheme.ps1' -ScriptArguments @('-Mode', 'Sync') -LauncherPath 'C:\WinBox\RunHidden.vbs'
 Assert-Equal '//B //NoLogo "C:\WinBox\RunHidden.vbs" "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" "C:\WinBox\AutoTheme.ps1" "-Mode" "Sync"' $syncArguments 'Sync task launcher arguments'
@@ -85,6 +88,7 @@ Assert-Equal '//B //NoLogo "C:\WinBox\RunHidden.vbs" "C:\Windows\System32\Window
 $logonXml = [xml](New-AutoThemeLogonTaskXml -UserName 'CONTOSO\Test User' -EnginePath 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -LauncherHostPath 'C:\Windows\System32\wscript.exe' -LauncherPath 'C:\WinBox\RunHidden.vbs' -ScriptPath 'C:\WinBox\AutoTheme.ps1')
 Assert-Equal 'CONTOSO\Test User' $logonXml.SelectSingleNode('//task:Principal/task:UserId', $namespace).InnerText 'Logon task user'
 Assert-Equal 'PT30S' $logonXml.SelectSingleNode('//task:LogonTrigger/task:Delay', $namespace).InnerText 'Logon task delay'
+Assert-Equal '//B //NoLogo "C:\WinBox\RunHidden.vbs" "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" "C:\WinBox\AutoTheme.ps1" "-Mode" "LocationSync"' $logonXml.SelectSingleNode('//task:Actions/task:Exec/task:Arguments', $namespace).InnerText 'Logon task action'
 Assert-Equal 'C:\Windows\System32\wscript.exe' $logonXml.SelectSingleNode('//task:Actions/task:Exec/task:Command', $namespace).InnerText 'Logon task launcher'
 
 $hiddenLauncher = Get-Content -Raw (Join-Path $PSScriptRoot '..\src\Common\RunHidden.vbs')

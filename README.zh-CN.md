@@ -20,20 +20,29 @@
 根据本地日出和日落时间切换 Windows 及应用的默认颜色模式。它通过短时运行的 PowerShell 任务完成操作，不会在后台常驻进程。
 
 - 日出和日落时间在本地离线计算。
-- 默认使用西安坐标和中国标准时间。
+- 首次安装默认使用 Windows 自动定位。没有可用定位时暂用西安。
 - 可用一条命令切换城市，也支持添加本地候选城市和手动填写坐标。
 - 计划任务会在日出、日落、用户登录以及受支持的系统恢复事件后同步主题。
 - 任务以当前用户身份运行，无需管理员权限。
 
 ## 快速开始
 
-如果使用默认地点西安，在 PowerShell 中从仓库根目录安装。
+在 PowerShell 中从仓库根目录安装。在 WinBox 定位窗口点击 **Request Windows location**，若系统询问定位权限，选择允许即可。已有的固定城市或自定义坐标会继续生效。
 
 ```powershell
 .\src\AutoTheme\Install.ps1
 ```
 
-如果使用其他地点，直接运行 `Set` 即可。它也支持首次安装。每条命令可单独粘贴到 PowerShell。
+已安装的用户可以启用自动定位，也可以只查看当前地点和切换时间。
+
+```powershell
+.\src\AutoTheme\Location.ps1 Auto
+.\src\AutoTheme\Location.ps1 Status
+```
+
+`Auto` 会更新计划任务并打印 `Effective location`。若定位点在候选城市 50 公里内，会显示附近城市和距离，否则显示经纬度。`Status` 可以随时查看生效地点、定位来源与当天的浅色和深色切换时间。
+
+如果希望固定使用某个城市，直接运行 `Set` 即可。它也支持首次安装。每条命令可单独粘贴到 PowerShell。
 
 ```powershell
 .\src\AutoTheme\Location.ps1 List

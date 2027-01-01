@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch] $RequestLocation)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Solar.ps1')
@@ -7,23 +7,30 @@ $ErrorActionPreference = 'Stop'
 
 try {
     $config = Get-AutoThemeConfig
-    $configuredNow = Get-ConfiguredLocalNow -TimeZoneId ([string]$config.TimeZoneId)
-    $events = Get-SunriseSunset -Date $configuredNow -Latitude ([double]$config.Latitude) -Longitude ([double]$config.Longitude) -TimeZoneId ([string]$config.TimeZoneId)
-    $sunrise = $events.Sunrise.AddMinutes([double]$config.SunriseOffsetMinutes)
-    $sunset = $events.Sunset.AddMinutes([double]$config.SunsetOffsetMinutes)
+    if ($config.LocationMode -eq 'Auto' -and ($RequestLocation -or
+        -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.location\WinBoxLocation.exe') -PathType Leaf) -or
+        -not (Get-AutoThemeLocationState))) {
+        'Requesting Windows location...'
+        $locationResult = Update-AutoThemeLocation -Config $config -AllowPrompt
+        "Location result: $locationResult"
+        $config = Get-AutoThemeConfig
+    }
+    $times = Get-AutoThemeSolarTimes -Config $config
 
     'WinBox - AutoTheme Installer'
+    "Effective location: $(Get-AutoThemeLocationLabel -Config $config)"
     "Latitude: $($config.Latitude)"
     "Longitude: $($config.Longitude)"
     "Time zone: $($config.TimeZoneId)"
-    'Sunrise: {0:HH:mm}' -f $sunrise
-    'Sunset: {0:HH:mm}' -f $sunset
+    'Sunrise: {0:HH:mm}' -f $times.Sunrise
+    'Sunset: {0:HH:mm}' -f $times.Sunset
     'Creating or updating tasks...'
 
     $refreshAction = New-AutoThemeAction -ScriptArguments @('-Mode', 'Refresh')
     $refreshAt = (Get-Date).Date.AddMinutes(5)
     Register-AutoThemeTask -Name 'WinBox-AutoTheme-Refresh' -Action $refreshAction -Trigger (New-ScheduledTaskTrigger -Daily -At $refreshAt) -StartWhenAvailable
     Update-AutoThemeSolarTasks -Config $config
+    if ($config.LocationMode -eq 'Auto') { Set-AutoThemeLocationSchedule -Config $config }
     Register-AutoThemeLogonSyncTask
     Register-AutoThemeResumeTask
 

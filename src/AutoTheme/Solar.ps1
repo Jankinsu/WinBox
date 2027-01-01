@@ -1,4 +1,5 @@
 . (Join-Path $PSScriptRoot 'CityCatalog.ps1')
+. (Join-Path $PSScriptRoot 'WindowsLocation.ps1')
 
 function Get-SunriseSunset {
     [CmdletBinding()]
@@ -117,6 +118,33 @@ function Get-AutoThemeConfig {
         $config[$key] = $localConfig[$key]
     }
 
+    $config.LocationMode = Get-AutoThemeLocationMode -LocalConfig $localConfig
+    $config.LocationSource = 'Manual'
+    if ($config.LocationMode -eq 'Auto') {
+        $config.LocationSource = 'Default'
+        $state = Get-AutoThemeLocationState
+        $config.LocationStatus = $state.Status
+        $config.LocationAttemptUtc = $state.LastAttemptUtc
+        if ($state.Fix -and $state.Fix.Latitude -is [ValueType] -and $state.Fix.Longitude -is [ValueType] -and
+            -not [double]::IsNaN($state.Fix.Latitude) -and [math]::Abs($state.Fix.Latitude) -le 90 -and
+            -not [double]::IsNaN($state.Fix.Longitude) -and [math]::Abs($state.Fix.Longitude) -le 180) {
+            $candidate = $config.Clone()
+            foreach ($key in @('Latitude', 'Longitude', 'TimeZoneId')) { $candidate[$key] = $state.Fix.$key }
+            try {
+                $null = Get-AutoThemeSolarTimes -Config $candidate
+                $config = $candidate
+                $config.Remove('City')
+                $config.LocationSource = if ($state.Status -eq 'Located') { 'Windows' } else { 'Cached' }
+                $config.LocationFixUtc = $state.Fix.FixUtc
+                $config.LocationAccuracyMeters = $state.Fix.AccuracyMeters
+                $config.LocationProvider = $state.Fix.Source
+            }
+            catch {
+                $config.LocationStatus = 'UnsupportedPosition'
+            }
+        }
+    }
+
     foreach ($key in @('Latitude', 'Longitude', 'TimeZoneId', 'SunriseOffsetMinutes', 'SunsetOffsetMinutes')) {
         if (-not $config.ContainsKey($key)) {
             throw "Missing configuration value '$key'."
@@ -137,17 +165,22 @@ function Get-AutoThemeConfig {
         throw 'TimeZoneId must be a Windows time zone ID.'
     }
 
-    # Validate the time zone and the effective event order for today.
-    $timeZone = [TimeZoneInfo]::FindSystemTimeZoneById([string]$config.TimeZoneId)
-    $configuredToday = ([TimeZoneInfo]::ConvertTimeFromUtc([datetime]::UtcNow, $timeZone)).Date
-    $events = Get-SunriseSunset -Date $configuredToday -Latitude ([double]$config.Latitude) -Longitude ([double]$config.Longitude) -TimeZoneId ([string]$config.TimeZoneId)
+    $null = Get-AutoThemeSolarTimes -Config $config
+    return $config
+}
+
+function Get-AutoThemeSolarTimes {
+    param([Parameter(Mandatory)][hashtable] $Config)
+
+    $now = Get-ConfiguredLocalNow -TimeZoneId $Config.TimeZoneId
+    $events = Get-SunriseSunset -Date $now -Latitude $Config.Latitude -Longitude $Config.Longitude -TimeZoneId $Config.TimeZoneId
     $effectiveSunrise = $events.Sunrise.AddMinutes([double]$config.SunriseOffsetMinutes)
     $effectiveSunset = $events.Sunset.AddMinutes([double]$config.SunsetOffsetMinutes)
     if ($effectiveSunrise.Date -ne $events.Date -or $effectiveSunset.Date -ne $events.Date -or $effectiveSunrise -ge $effectiveSunset) {
         throw 'Offsets must leave sunrise and sunset in the same local day, with sunrise earlier than sunset.'
     }
 
-    return $config
+    [pscustomobject]@{ Now = $now; Sunrise = $effectiveSunrise; Sunset = $effectiveSunset }
 }
 
 function Get-ExpectedTheme {

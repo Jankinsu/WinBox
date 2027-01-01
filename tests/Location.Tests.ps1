@@ -81,6 +81,63 @@ try {
         $taskStore['WinBox-AutoTheme-Light'] -ne $previousTrigger) {
         throw 'Expected a failed update to restore both the previous config and triggers.'
     }
+
+    # Stub only the Windows location provider. Exercise Auto, cache resolution and task creation.
+    Add-Content -LiteralPath (Join-Path $autoTheme 'WindowsLocation.ps1') -Value @'
+function Update-AutoThemeLocation {
+    param([hashtable] $Config, [switch] $AllowPrompt)
+    if (-not $AllowPrompt) { throw 'Auto should use the foreground permission path.' }
+    $directory = Join-Path $PSScriptRoot '.location'
+    $null = New-Item -ItemType Directory -Path $directory -Force
+    Save-AutoThemeLocationState -Directory $directory -State @{
+        Status = 'Located'
+        Fix = @{
+            Latitude = 31.23
+            Longitude = 121.47
+            TimeZoneId = 'China Standard Time'
+            AccuracyMeters = 100
+            FixUtc = [datetime]::UtcNow.ToString('o')
+            Source = 'WiFi'
+        }
+    }
+    'Located'
+}
+'@
+    $autoOutput = & $location Auto
+    if (-not ($autoOutput -like 'Effective location: Near 上海*Windows location*')) {
+        throw 'Auto should report the nearest city and the Windows location source.'
+    }
+    $local = Import-PowerShellDataFile -LiteralPath $configPath
+    if ($local.ContainsKey('City') -or $local.ContainsKey('TimeZoneId') -or $local.SunsetOffsetMinutes -ne 15) {
+        throw 'Auto should clear the fixed location and preserve the offset.'
+    }
+    . (Join-Path $autoTheme 'Solar.ps1')
+    $resolved = Get-AutoThemeConfig
+    if ($resolved.LocationSource -ne 'Windows' -or $resolved.Longitude -ne 121.47 -or
+        -not (Test-AutoThemeLocationSchedule -Config $resolved)) {
+        throw 'The installer should resolve and apply the Windows location.'
+    }
+    $state = Get-AutoThemeLocationState
+    Save-AutoThemeLocationState -Directory (Join-Path $autoTheme '.location') -State @{ Status = 'PermissionUnavailable'; Fix = $state.Fix }
+    $resolved = Get-AutoThemeConfig
+    if ($resolved.LocationSource -ne 'Cached' -or $resolved.Longitude -ne 121.47) { throw 'Location failure should preserve the last fix.' }
+    if ((Get-AutoThemeLocationLabel -Config $resolved) -notlike 'Near 上海*last known location*') {
+        throw 'The location label should distinguish a cached fix.'
+    }
+    $unmatched = @{ Latitude = 28.23; Longitude = 112.94; LocationMode = 'Auto'; LocationSource = 'Windows' }
+    if ((Get-AutoThemeLocationLabel -Config $unmatched) -ne '28.23, 112.94 (Windows location)') {
+        throw 'A position far from the catalog should display coordinates.'
+    }
+    $nearXian = @{ Latitude = 34.23; Longitude = 108.91; LocationMode = 'Auto'; LocationSource = 'Windows' }
+    if ((Get-AutoThemeLocationLabel -Config $nearXian) -ne 'Near 西安 (about 13 km from preset, Windows location)') {
+        throw 'The location label should report the distance to the nearest city.'
+    }
+    if ((Get-AutoThemeLocationLabel -Config @{ City = 'Xian'; LocationSource = 'Default' }) -ne '西安 (default fallback)') {
+        throw 'The fallback label should name the city and identify it as a fallback.'
+    }
+    & $location Set -City '西安' | Out-Null
+    $resolved = Get-AutoThemeConfig
+    if ($resolved.LocationMode -ne 'Manual' -or $resolved.City -ne 'Xian') { throw 'An explicit city must override the automatic cache.' }
     'Location checks passed.'
 }
 finally {

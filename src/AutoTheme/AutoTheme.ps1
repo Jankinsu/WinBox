@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Light', 'Dark', 'Sync', 'Refresh')]
+    [ValidateSet('Light', 'Dark', 'Sync', 'LocationSync', 'Refresh')]
     [string] $Mode
 )
 
@@ -68,34 +68,35 @@ try {
     }
 
     $config = Get-AutoThemeConfig
-    if ($Mode -eq 'Refresh') {
-        . (Join-Path $PSScriptRoot '..\Common\TaskScheduler.ps1')
-        Update-AutoThemeSolarTasks -Config $config
+    $needsScheduleUpdate = $Mode -eq 'Refresh'
+    if ($Mode -in @('LocationSync', 'Refresh') -and $config.LocationMode -eq 'Auto') {
+        $null = Update-AutoThemeLocation -Config $config
+        $config = Get-AutoThemeConfig
+        $needsScheduleUpdate = $needsScheduleUpdate -or -not (Test-AutoThemeLocationSchedule -Config $config)
     }
 
-    $now = Get-ConfiguredLocalNow -TimeZoneId ([string]$config.TimeZoneId)
-    $events = Get-SunriseSunset -Date $now -Latitude ([double]$config.Latitude) -Longitude ([double]$config.Longitude) -TimeZoneId ([string]$config.TimeZoneId)
-    $sunrise = $events.Sunrise.AddMinutes([double]$config.SunriseOffsetMinutes)
-    $sunset = $events.Sunset.AddMinutes([double]$config.SunsetOffsetMinutes)
-    if ($sunrise.Date -ne $events.Date -or $sunset.Date -ne $events.Date -or $sunrise -ge $sunset) {
-        throw 'Configured offsets produce invalid event times for this date.'
-    }
-    "Sunrise: {0:HH:mm}" -f $sunrise
-    "Sunset: {0:HH:mm}" -f $sunset
-    "Current: {0:HH:mm}" -f $now
-    $target = Get-ExpectedTheme -Now $now -Sunrise $sunrise -Sunset $sunset
+    $times = Get-AutoThemeSolarTimes -Config $config
+    "Sunrise: {0:HH:mm}" -f $times.Sunrise
+    "Sunset: {0:HH:mm}" -f $times.Sunset
+    "Current: {0:HH:mm}" -f $times.Now
+    $target = Get-ExpectedTheme -Now $times.Now -Sunrise $times.Sunrise -Sunset $times.Sunset
     "Expected theme: $target"
     Set-Theme -Target $target
+    if ($needsScheduleUpdate) {
+        . (Join-Path $PSScriptRoot '..\Common\TaskScheduler.ps1')
+        Update-AutoThemeSolarTasks -Config $config
+        if ($config.LocationMode -eq 'Auto') { Set-AutoThemeLocationSchedule -Config $config }
+    }
     exit 0
 }
 catch {
     $message = $_.Exception.Message
-    Write-Error $message
     try {
         $logDirectory = Join-Path $env:LOCALAPPDATA 'WinBox\Logs'
         New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
         Add-Content -LiteralPath (Join-Path $logDirectory 'AutoTheme.log') -Value ('{0:u} {1}' -f (Get-Date), $message)
     }
     catch { }
+    Write-Error $message -ErrorAction Continue
     exit 1
 }

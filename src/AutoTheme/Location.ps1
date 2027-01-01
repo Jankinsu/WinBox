@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('List', 'Add', 'Set')]
+    [ValidateSet('List', 'Add', 'Set', 'Auto', 'Status')]
     [string] $Action,
 
     [ValidateNotNullOrEmpty()]
@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Solar.ps1')
 
 function New-CityConfigText {
-    param([string] $Text, [string] $CityKey)
+    param([string] $Text, [string] $CityKey, [switch] $UseAutomaticLocation)
 
     # Edit only the location entries, preserving offsets, comments and other settings.
     $tokens = $null
@@ -40,18 +40,18 @@ function New-CityConfigText {
     foreach ($pair in ($table.KeyValuePairs | Sort-Object { $_.Item1.Extent.StartOffset } -Descending)) {
         $key = $pair.Item1.SafeGetValue()
         $end = $pair.Item2.Extent.EndOffset
-        if ($key -eq 'City') {
+        if ($key -eq 'City' -and -not $UseAutomaticLocation) {
             $start = $pair.Item2.Extent.StartOffset
             $Text = $Text.Remove($start, $end - $start).Insert($start, "'$escapedKey'")
             $hasCity = $true
         }
-        elseif ($key -in @('Latitude', 'Longitude', 'TimeZoneId')) {
+        elseif ($key -in @('City', 'Latitude', 'Longitude', 'TimeZoneId')) {
             $start = $pair.Item1.Extent.StartOffset
             $separator = [regex]::Match($Text.Substring($end), '^[ \t]*;')
             $Text = $Text.Remove($start, $end - $start + $separator.Length)
         }
     }
-    if ($hasCity) { return $Text }
+    if ($hasCity -or $UseAutomaticLocation) { return $Text }
     $Text.Insert($table.Extent.StartOffset + 2, "`r`n    City = '$escapedKey'`r`n")
 }
 
@@ -66,15 +66,37 @@ function Set-LocationFile {
     }
 }
 
-if ($Action -eq 'List') {
+if ($Action -in @('List', 'Auto', 'Status')) {
     if ($City -or $PSBoundParameters.ContainsKey('Latitude') -or $PSBoundParameters.ContainsKey('Longitude') -or
-        $PSBoundParameters.ContainsKey('TimeZoneId')) { throw 'List takes no location arguments.' }
+        $PSBoundParameters.ContainsKey('TimeZoneId')) { throw "$Action takes no location arguments." }
+}
+if ($Action -eq 'List') {
     (Get-AutoThemeCityCatalog).Values | Sort-Object Key | Select-Object Key, Name, Latitude, Longitude
     return
 }
+if ($Action -eq 'Status') {
+    $config = Get-AutoThemeConfig
+    $times = Get-AutoThemeSolarTimes -Config $config
+    [pscustomobject]@{
+        Mode = $config.LocationMode
+        Source = $config.LocationSource
+        Location = Get-AutoThemeLocationLabel -Config $config
+        Latitude = $config.Latitude
+        Longitude = $config.Longitude
+        TimeZone = $config.TimeZoneId
+        LastResult = $config.LocationStatus
+        LastAttemptUtc = $config.LocationAttemptUtc
+        LastFixUtc = $config.LocationFixUtc
+        Provider = $config.LocationProvider
+        AccuracyMeters = $config.LocationAccuracyMeters
+        LightAt = $times.Sunrise.ToString('HH:mm')
+        DarkAt = $times.Sunset.ToString('HH:mm')
+    } | Format-List
+    return
+}
 
-$City = ([string]$City).Trim()
-if ([string]::IsNullOrWhiteSpace($City) -or $City -match '[\x00-\x1f\x7f]') {
+$cityName = ([string]$City).Trim()
+if ($Action -ne 'Auto' -and ([string]::IsNullOrWhiteSpace($cityName) -or $cityName -match '[\x00-\x1f\x7f]')) {
     throw 'Enter a city name with -City.'
 }
 
@@ -95,27 +117,29 @@ try {
     catch [Threading.AbandonedMutexException] { $ownsMutex = $true }
     if (-not $ownsMutex) { throw 'Another location change is in progress. Try again shortly.' }
 
-    $catalog = Get-AutoThemeCityCatalog
-    $selected = Find-AutoThemeCity -Catalog $catalog -Name $City
+    if ($Action -ne 'Auto') {
+        $catalog = Get-AutoThemeCityCatalog
+        $selected = Find-AutoThemeCity -Catalog $catalog -Name $cityName
+    }
     if ($Action -eq 'Add') {
         if (-not $PSBoundParameters.ContainsKey('Latitude') -or -not $PSBoundParameters.ContainsKey('Longitude') -or
             [double]::IsNaN($Latitude) -or [double]::IsNaN($Longitude)) {
             throw 'Add requires valid -Latitude and -Longitude values.'
         }
-        if ($selected) { throw "City '$City' already exists. Run Location.ps1 List to see available names." }
+        if ($selected) { throw "City '$cityName' already exists. Run Location.ps1 List to see available names." }
         $null = [TimeZoneInfo]::FindSystemTimeZoneById($TimeZoneId)
         $entries = @($catalog.Values | Where-Object Source -eq 'Local' | Select-Object Name, Latitude, Longitude, TimeZoneId)
-        $entries += [pscustomobject]@{ Name = $City; Latitude = $Latitude; Longitude = $Longitude; TimeZoneId = $TimeZoneId }
+        $entries += [pscustomobject]@{ Name = $cityName; Latitude = $Latitude; Longitude = $Longitude; TimeZoneId = $TimeZoneId }
         $stagedPath = Join-Path $PSScriptRoot "Locations.$([guid]::NewGuid()).tmp"
         ConvertTo-Json -InputObject $entries | Set-Content -LiteralPath $stagedPath -Encoding UTF8
         Set-LocationFile -StagedPath $stagedPath -Destination (Join-Path $PSScriptRoot 'Locations.local.json')
-        "Added city: $City"
+        "Added city: $cityName"
         return
     }
 
     if ($PSBoundParameters.ContainsKey('Latitude') -or $PSBoundParameters.ContainsKey('Longitude') -or
         $PSBoundParameters.ContainsKey('TimeZoneId')) { throw 'Set takes only -City. Use Add to save a new city with coordinates.' }
-    if (-not $selected) { throw "City '$City' was not found. Run Location.ps1 List to see available names." }
+    if ($Action -eq 'Set' -and -not $selected) { throw "City '$cityName' was not found. Run Location.ps1 List to see available names." }
 
     $configPath = Join-Path $PSScriptRoot 'Config.local.psd1'
     $previousConfig = $null
@@ -125,7 +149,7 @@ try {
         $configText = Get-Content -LiteralPath $configPath -Raw
     }
     $stagedPath = Join-Path $PSScriptRoot "Location.$([guid]::NewGuid()).tmp.psd1"
-    $newConfigText = New-CityConfigText -Text $configText -CityKey $selected.Key
+    $newConfigText = New-CityConfigText -Text $configText -CityKey $selected.Key -UseAutomaticLocation:($Action -eq 'Auto')
     [IO.File]::WriteAllText($stagedPath, $newConfigText, [Text.UTF8Encoding]::new($true))
     $null = Get-AutoThemeConfig -LocalConfigPath $stagedPath
 
@@ -138,9 +162,9 @@ try {
 
     Set-LocationFile -StagedPath $stagedPath -Destination $configPath
     try {
-        "Selected city: $($selected.Name) ($($selected.Key))"
+        if ($Action -eq 'Set') { "Selected city: $($selected.Name) ($($selected.Key))" }
         $LASTEXITCODE = 0
-        & (Join-Path $PSScriptRoot 'Install.ps1')
+        & (Join-Path $PSScriptRoot 'Install.ps1') -RequestLocation:($Action -eq 'Auto')
         if ($LASTEXITCODE -ne 0) { throw "AutoTheme installation failed (exit code $LASTEXITCODE)." }
     }
     catch {

@@ -20,20 +20,29 @@ A lightweight Windows automation toolkit built primarily with PowerShell and nat
 Changes the Windows and app default color modes using local sunrise and sunset times. It runs as short PowerShell tasks and does not keep a process running in the background.
 
 - Sunrise and sunset are calculated offline.
-- Xi'an coordinates and China Standard Time are the defaults.
+- New installations use Windows location automatically. Xi'an is the fallback until a valid location is available.
 - Switch cities with one command, add personal presets, or enter custom coordinates.
 - Scheduled tasks synchronize the theme at sunrise and sunset, at sign-in, and after a supported resume event.
 - Tasks run as the current user and do not require administrator rights.
 
 ## Quick Start
 
-For the default location, Xi'an, run the installer in PowerShell from the repository root.
+Run the installer in PowerShell from the repository root. In the WinBox location window, select **Request Windows location** and allow access if Windows asks. An existing fixed city or custom coordinates are kept.
 
 ```powershell
 .\src\AutoTheme\Install.ps1
 ```
 
-For a different location, run `Set` directly. It also handles first-time installation. Run each line separately.
+Enable automatic location on an existing setup or check what location is in use.
+
+```powershell
+.\src\AutoTheme\Location.ps1 Auto
+.\src\AutoTheme\Location.ps1 Status
+```
+
+`Auto` updates the scheduled tasks and prints the effective location, using a nearby city within 50 km or the coordinates if no preset is close enough. `Status` shows the effective location, location source, and today's light and dark switching times.
+
+To use a fixed city, run `Set` directly. It also handles first-time installation. Run each line separately.
 
 ```powershell
 .\src\AutoTheme\Location.ps1 List
